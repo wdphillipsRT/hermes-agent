@@ -110,6 +110,30 @@ def test_run_job_no_agent_success_returns_script_stdout(hermes_env):
     assert "RAM 92% on host" in doc
 
 
+def test_job_model_selection_reaches_no_agent_script_runtime(hermes_env):
+    from cron.scheduler_script import _run_job_script_with_claim_heartbeat
+
+    script = hermes_env / "scripts" / "model_probe.sh"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        "printf '%s|%s|%s|%s\\n' \"$HERMES_CRON_JOB_ID\" \"$HERMES_CRON_MODEL\" "
+        "\"$HERMES_CRON_PROVIDER\" \"$HERMES_CRON_REASONING_EFFORT\"\n",
+        encoding="utf-8",
+    )
+    job = {
+        "id": "job-from-screen",
+        "model": "provider/model-from-screen",
+        "provider": "provider-slug",
+        "reasoning_effort": "none",
+        "schedule": {"kind": "interval", "seconds": 3600},
+    }
+
+    success, output = _run_job_script_with_claim_heartbeat(job, "model_probe.sh")
+
+    assert success is True, output
+    assert output == "job-from-screen|provider/model-from-screen|provider-slug|none"
+
+
 def test_run_job_no_agent_reloads_dotenv_before_script(hermes_env, monkeypatch):
     """Regression: a standalone cron tick process starts without home-channel
     vars in its environment, and the agent path's per-run dotenv reload never

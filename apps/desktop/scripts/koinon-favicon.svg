@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-labelledby="logo-title logo-description">
+  <title id="logo-title">KOINON favicon</title>
+  <desc id="logo-description">KOINON. Many agents. Shared purpose. Your direction.</desc>
+  <metadata>KOINON vector identity 1.0; 2026-11-20; original path geometry; sRGB; no linked fonts or raster images.</metadata>
+  <path fill="#172B36" d="M0 0 H32 V32 H0 Z"/><rect id="emblem-stem" x="2" y="2" width="9" height="28" rx="1" fill="#F4F1E9"/><path id="emblem-upper" fill="#F4F1E9" d="M13 11 L20.8508 2.1678 A0.5 0.5 0 0 1 21.2245 2 L28.9325 2 A0.5 0.5 0 0 1 29.3166 2.8201 L20 14 L13 17.5 Z"/><path id="emblem-lower" fill="#F4F1E9" d="M13 19.5 L19.6179 16.1911 A0.5 0.5 0 0 1 20.2483 16.3477 L29.4353 29.2094 A0.5 0.5 0 0 1 29.0284 30 L21 30 L13 21 Z"/>
+</svg>
