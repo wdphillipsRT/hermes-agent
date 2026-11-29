@@ -432,6 +432,7 @@ def _script_argv(
 def _run_job_script(
     script_path: str, workdir: Optional[str] = None,
     cancel_event: Optional[_CancelEventLike] = None, interpreter: Optional[str] = None,
+    job_metadata: Optional[dict[str, Any]] = None,
 ) -> tuple[bool, str]:
     """Execute a cron job's script and return ``(success, output)``; on failure *output* is the
     error message for the LLM to report. Env goes through ``build_subprocess_env`` (SECURITY.md
@@ -442,7 +443,7 @@ def _run_job_script(
     Absolute and ~-prefixed paths are also validated to ensure they stay within the scripts dir. workdir:
     Optional absolute path to use as the script's cwd. When set, the subprocess runs in this directory
     instead of the scripts-dir parent. See #69396. interpreter: the job's optional Python for
-    ``.py`` scripts (#8714).
+    ``.py`` scripts (#8714). job_metadata: the scheduler-owned job fields for this cron fire.
     """
     path, err = _resolve_script_path(script_path)
     if path is None:
@@ -480,6 +481,13 @@ def _run_job_script(
         # env itself — no raw copy at the spawn site (test_subprocess_env_guard).
         env = build_subprocess_env(strip_launch_profile=True)
         env.update(env_overlay)
+        if job_metadata is not None:
+            env.update({
+                "HERMES_CRON_JOB_ID": str(job_metadata.get("id") or ""),
+                "HERMES_CRON_MODEL": str(job_metadata.get("model") or ""),
+                "HERMES_CRON_PROVIDER": str(job_metadata.get("provider") or ""),
+                "HERMES_CRON_REASONING_EFFORT": str(job_metadata.get("reasoning_effort") or ""),
+            })
         # Subprocess cwd only (default: scripts-dir parent). NEVER os.chdir() the process.
         # Use the job's workdir as the subprocess cwd when configured, otherwise default to the scripts-dir
         # parent (back-compat). NEVER mutate the Python process cwd — that would leak into concurrent
@@ -560,7 +568,7 @@ def _run_job_script_with_claim_heartbeat(
     dispatched job, never re-read, so a stale runner cannot extend a replacement owner's claim."""
     def run() -> tuple[bool, str]:
         return _run_job_script(script_path, workdir=workdir, cancel_event=cancel_event,
-                               interpreter=job.get("interpreter"))
+                               interpreter=job.get("interpreter"), job_metadata=job)
 
     schedule = job.get("schedule")
     claim = job.get("run_claim")
