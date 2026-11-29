@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Pure browser-renderer compilation. The workspace is prepared by the caller
 // (apps/desktop/scripts/build-webapp.mjs); the receipt certifies the checkout.
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { frontendArgs, isMain, productOutput, withProduct, workspaceTool } from './frontend-common.mjs'
@@ -88,7 +89,20 @@ export async function buildWebapp({ source, workspace, out }) {
       cacheDir: join(scratch, 'vite-cache'),
       build: { outDir: product, emptyOutDir: true, manifest: manifestName },
     })
-    if (!existsSync(join(product, 'index.html'))) throw new Error('Webapp build did not produce index.html')
+    const indexPath = join(product, 'index.html')
+    if (!existsSync(indexPath)) throw new Error('Webapp build did not produce index.html')
+
+    // Web Access has its own favicon while sharing the Desktop renderer.
+    const favicon = readFileSync(join(source, app, 'scripts', 'koinon-favicon.svg'))
+    const faviconHash = createHash('sha256').update(favicon).digest('hex').slice(0, 12)
+    const faviconPath = `assets/koinon-favicon-${faviconHash}.svg`
+    const indexHtml = readFileSync(indexPath, 'utf8')
+    const brandedHtml = indexHtml
+      .replace(/<link rel="icon" [^>]*>/, `<link rel="icon" type="image/svg+xml" href="/${faviconPath}" />`)
+      .replace(/^    <link rel="shortcut icon"[^\n]*\n/m, '')
+    if (!brandedHtml.includes(`href="/${faviconPath}"`)) throw new Error('Could not locate the Webapp favicon link')
+    writeFileSync(join(product, faviconPath), favicon)
+    writeFileSync(indexPath, brandedHtml)
     // Before the receipt, whose output hash covers the kept files too.
     keepPreviousGeneration(out, product)
     recordProduct({ source, product: 'webapp', out: product, inputs })
