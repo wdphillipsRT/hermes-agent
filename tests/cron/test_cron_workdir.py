@@ -399,14 +399,16 @@ def test_build_job_prompt_inline_script_receives_configured_workdir(monkeypatch,
     workdir.mkdir()
     observed: dict = {}
 
-    def run_script(script_path, workdir=None, cancel_event=None, interpreter=None):
+    def run_script(script_path, workdir=None, cancel_event=None, interpreter=None, job=None):
         observed["script_workdir"] = workdir
+        observed["job"] = job
         return True, "collected data"
 
     monkeypatch.setattr(scheduler_script, "_run_job_script", run_script)
-    prompt = scheduler_prompt._build_job_prompt(
-        {"id": "inline", "name": "inline", "prompt": "Review.", "script": "collect.py",
-         "workdir": str(workdir)})
+    job = {"id": "inline", "name": "inline", "prompt": "Review.", "script": "collect.py",
+           "workdir": str(workdir)}
+    prompt = scheduler_prompt._build_job_prompt(job)
 
+    assert observed["job"] is job
     assert observed["script_workdir"] == str(workdir)
     assert "collected data" in prompt
