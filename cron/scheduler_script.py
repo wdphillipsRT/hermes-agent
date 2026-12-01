@@ -457,7 +457,8 @@ def _run_job_script(
     Absolute and ~-prefixed paths are also validated to ensure they stay within the scripts dir. workdir:
     Optional absolute path to use as the script's cwd. When set, the subprocess runs in this directory
     instead of the scripts-dir parent. See #69396. interpreter: the job's optional Python for
-    ``.py`` scripts (#8714). job_metadata: the scheduler-owned job fields for this cron fire.
+    ``.py`` scripts (#8714). job_metadata: dispatched execution metadata; absent fields clear inherited
+    cron metadata rather than resolving model/provider defaults.
     """
     from tools.hosted_tool_policy import host_feature_refusal
     if refusal := host_feature_refusal("cron_scripts", "A cron script"):
@@ -499,13 +500,19 @@ def _run_job_script(
         # env itself — no raw copy at the spawn site (test_subprocess_env_guard).
         env = build_subprocess_env(strip_launch_profile=True)
         env.update(env_overlay)
-        if job_metadata is not None:
-            env.update({
-                "HERMES_CRON_JOB_ID": str(job_metadata.get("id") or ""),
-                "HERMES_CRON_MODEL": str(job_metadata.get("model") or ""),
-                "HERMES_CRON_PROVIDER": str(job_metadata.get("provider") or ""),
-                "HERMES_CRON_REASONING_EFFORT": str(job_metadata.get("reasoning_effort") or ""),
-            })
+        # Dispatch metadata must override both inherited values and interpreter overlays.
+        for field, name in (("id", "HERMES_CRON_JOB_ID"),
+                            ("model", "HERMES_CRON_MODEL"),
+                            ("provider", "HERMES_CRON_PROVIDER")):
+            value = job_metadata.get(field) if job_metadata is not None else None
+            if isinstance(value, str) and value:
+                env[name] = value
+            else:
+                env.pop(name, None)
+        if job_metadata is None:
+            env.pop("HERMES_CRON_REASONING_EFFORT", None)
+        else:
+            env["HERMES_CRON_REASONING_EFFORT"] = str(job_metadata.get("reasoning_effort") or "")
         # Subprocess cwd only (default: scripts-dir parent). NEVER os.chdir() the process.
         # Use the job's workdir as the subprocess cwd when configured, otherwise default to the scripts-dir
         # parent (back-compat). NEVER mutate the Python process cwd — that would leak into concurrent
